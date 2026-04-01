@@ -1,0 +1,338 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>교실의 시계탑과 흐른 피</title>
+
+<style>
+body {
+  margin: 0;
+  background: #161616;
+  color: white;
+  font-family: "Pretendard", sans-serif;
+  text-align: center;
+}
+
+.header {
+  background: linear-gradient(#2b1b1b, #111);
+  padding: 16px 12px;
+  border-bottom: 2px solid #4b2b2b;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.header p {
+  margin: 6px 0 0;
+  color: #c8b8b8;
+  font-size: 13px;
+}
+
+.controls-top {
+  margin-top: 12px;
+}
+
+.controls-top input {
+  width: 60px;
+  padding: 6px;
+  border-radius: 8px;
+  border: none;
+  text-align: center;
+  font-size: 16px;
+}
+
+.controls-top button {
+  margin-left: 6px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 10px;
+  background: #6b2a2a;
+  color: white;
+  font-size: 14px;
+}
+
+.circle {
+  position: relative;
+  width: min(92vw, 520px);
+  height: min(92vw, 520px);
+  margin: 24px auto 12px;
+  border-radius: 50%;
+  border: 3px solid #4b2b2b;
+  background: radial-gradient(circle, #2b1f1f 0%, #171717 70%);
+}
+
+.center-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: #d4b8b8;
+  font-size: 18px;
+  font-weight: bold;
+  pointer-events: none;
+}
+
+.player {
+  position: absolute;
+  width: 78px;
+  min-height: 78px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font-size: 11px;
+  padding: 6px;
+  box-sizing: border-box;
+  border: 2px solid rgba(255,255,255,0.15);
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.player:hover {
+  transform: translate(-50%, -50%) scale(1.06);
+}
+
+.good { background: #23486a; }
+.outsider { background: #6a5b23; }
+.evil { background: #6a2323; }
+
+.dead {
+  background: #555 !important;
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+.role-icon {
+  font-size: 20px;
+  margin-bottom: 4px;
+}
+
+.log {
+  width: min(92vw, 520px);
+  margin: 12px auto 90px;
+  background: #101010;
+  border: 1px solid #333;
+  border-radius: 14px;
+  padding: 12px;
+  box-sizing: border-box;
+  text-align: left;
+  min-height: 140px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.log-entry {
+  padding: 6px 0;
+  border-bottom: 1px solid #222;
+  font-size: 14px;
+}
+
+.footer-controls {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  display: flex;
+  background: #0d0d0d;
+  border-top: 1px solid #333;
+}
+
+.footer-controls button {
+  flex: 1;
+  border: none;
+  background: #242424;
+  color: white;
+  padding: 14px 8px;
+  font-size: 14px;
+}
+
+.footer-controls button:nth-child(2) {
+  background: #6b2a2a;
+}
+
+.disclaimer {
+  width: min(92vw, 520px);
+  margin: 0 auto 90px;
+  color: #999;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 480px) {
+  .player {
+    width: 66px;
+    min-height: 66px;
+    font-size: 10px;
+  }
+
+  .role-icon {
+    font-size: 16px;
+  }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🕰️ 시계탑에 흐른 피_교실 버전</h1>
+  <p>사회자용 밤 순서 관리 도구 m00n</p>
+
+  <div class="controls-top">
+    인원
+    <input id="count" type="number" min="5" max="30" value="20">
+    <button onclick="setupGame()">역할 배정</button>
+  </div>
+</div>
+
+<div class="circle" id="circle">
+  <div class="center-label">밤 순서</div>
+</div>
+
+<div class="log" id="log"></div>
+
+<div class="disclaimer">
+이 사이트는 Blood on the Clocktower에서 영감을 받아 제작한 교육용 팬메이드 도구입니다.<br>
+원작 제작사 및 공식 제품과는 별도의 비공식 프로젝트입니다.
+</div>
+
+<div class="footer-controls">
+  <button onclick="resetNight()">🔄 밤 초기화</button>
+  <button onclick="nextNightStep()">🌙 다음 순서</button>
+</div>
+
+<script>
+const roles = [
+  {name:'조사자', team:'good', icon:'🔎', priority:1},
+  {name:'비교자', team:'good', icon:'⚖️', priority:1},
+  {name:'왜곡자', team:'evil', icon:'🎭', priority:2},
+  {name:'전환자', team:'evil', icon:'🔄', priority:2},
+  {name:'차단자', team:'evil', icon:'🚫', priority:2},
+  {name:'보호자', team:'good', icon:'🛡️', priority:3},
+  {name:'그림자 리더', team:'evil', icon:'🩸', priority:4},
+  {name:'죽음 추적자', team:'good', icon:'☠️', priority:6},
+  {name:'복수자', team:'good', icon:'⚔️', priority:6},
+  {name:'최후 증언자', team:'good', icon:'🕯️', priority:6},
+  {name:'관찰자', team:'good', icon:'👁️'},
+  {name:'연결자', team:'good', icon:'🔗'},
+  {name:'방향 감지자', team:'good', icon:'🧭'},
+  {name:'착각자', team:'outsider', icon:'😵'},
+  {name:'불운자', team:'outsider', icon:'🍀'},
+  {name:'혼란자', team:'outsider', icon:'❓'},
+  {name:'잠복자', team:'evil', icon:'🕶️'},
+  {name:'내부 교란자', team:'evil', icon:'🕷️'}
+];
+
+let players = [];
+let nightOrder = [];
+let currentStep = 0;
+
+function shuffle(arr) {
+  return [...arr].sort(() => Math.random() - 0.5);
+}
+
+function setupGame() {
+  const count = Number(document.getElementById('count').value);
+  players = shuffle(roles).slice(0, count).map((r, i) => ({
+    ...r,
+    dead: false,
+  }));
+
+  currentStep = 0;
+  rebuildNightOrder();
+  drawPlayers();
+  setLog(['🎲 역할 배정 완료', '플레이어를 눌러 사망/생존을 바꿀 수 있습니다.']);
+}
+
+function rebuildNightOrder() {
+  nightOrder = players
+    .filter(p => !p.dead && p.priority)
+    .sort((a, b) => a.priority - b.priority);
+}
+
+function drawPlayers() {
+  const circle = document.getElementById('circle');
+  circle.querySelectorAll('.player').forEach(e => e.remove());
+
+  const size = circle.offsetWidth;
+  const center = size / 2;
+  const radius = size / 2 - 52;
+
+  players.forEach((player, index) => {
+    const angle = (Math.PI * 2 * index / players.length) - Math.PI / 2;
+    const x = center + radius * Math.cos(angle);
+    const y = center + radius * Math.sin(angle);
+
+    const div = document.createElement('div');
+    div.className = `player ${player.team} ${player.dead ? 'dead' : ''}`;
+    div.style.left = `${x}px`;
+    div.style.top = `${y}px`;
+
+    div.innerHTML = `
+      <div class="role-icon">${player.icon}</div>
+      <div>${player.name}</div>
+    `;
+
+    div.onclick = () => {
+      player.dead = !player.dead;
+      rebuildNightOrder();
+      drawPlayers();
+      setLog([
+        player.dead ? `💀 ${player.name} 사망 처리` : `✨ ${player.name} 생존 처리`,
+        `현재 살아있는 밤 역할 수: ${nightOrder.length}`
+      ]);
+    };
+
+    circle.appendChild(div);
+  });
+}
+
+function nextNightStep() {
+  if (nightOrder.length === 0) {
+    addLog('🌅 이번 밤에 능력을 사용하는 생존 역할이 없습니다.');
+    return;
+  }
+
+  if (currentStep >= nightOrder.length) {
+    addLog('🌅 밤 종료');
+    currentStep = 0;
+    return;
+  }
+
+  const role = nightOrder[currentStep];
+  addLog(`🌙 ${role.icon} ${role.name} 차례`);
+  currentStep++;
+}
+
+function resetNight() {
+  currentStep = 0;
+  addLog('🔄 밤 순서를 처음부터 다시 시작합니다.');
+}
+
+function setLog(lines) {
+  const log = document.getElementById('log');
+  log.innerHTML = '';
+  lines.forEach(addLog);
+}
+
+function addLog(text) {
+  const log = document.getElementById('log');
+  const div = document.createElement('div');
+  div.className = 'log-entry';
+  div.textContent = text;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+</script>
+
+</body>
+</html>
+```
